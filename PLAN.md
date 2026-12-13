@@ -20,7 +20,7 @@ app/src/main/kotlin/wx3d/
 
 ## Fase
 1. Setup: project Android, Compose, build APK otomatis — **selesai**
-2. Object mode — **sebagian**: viewport sentuh (orbit/pan/zoom), grid lantai + sumbu X/Z, 4 primitif, tap-select, mode Move/Rotate/Scale (drag 1 jari, tanpa gizmo sumbu), undo/redo sudah ada. Sisa: gizmo sumbu, snapping, save/load, export OBJ/glTF
+2. Object mode — **sebagian**: viewport sentuh (orbit/pan/zoom), grid lantai + sumbu X/Z, 4 primitif, tap-select, mode Move/Rotate/Scale (drag 1 jari, tanpa gizmo sumbu), undo/redo, delete, simpan/muat otomatis (`scene.wx3d`, saat app ke background) sudah ada. Sisa: gizmo sumbu, snapping, export OBJ/glTF
 3. Edit mode: select vertex/edge/face, extrude, inset, bevel, loop cut, merge/delete, proportional editing
 4. Material & light: PBR, tekstur, HDRI, lampu
 5. Modifier: subdivision, mirror, array, boolean

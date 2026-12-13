@@ -1,6 +1,8 @@
 package wx3d
 
 import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -24,14 +26,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.io.File
 import wx3d.core.Primitives
 import wx3d.render.Viewport
 
 class MainActivity : ComponentActivity() {
     private val viewport by lazy { Viewport(this) }
+    private val sceneFile by lazy { File(filesDir, "scene.wx3d") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        viewport.load(sceneFile)
         setContent {
             MaterialTheme {
                 var tool by remember { mutableIntStateOf(0) }
@@ -58,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     BtnRow {
                         Btn("Undo") { viewport.undo() }
                         Btn("Redo") { viewport.redo() }
+                        Btn("Delete") { viewport.delete() }
                     }
                 }
             }
@@ -71,6 +77,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         viewport.onPause()
+        try {
+            viewport.save(sceneFile)
+        } catch (e: Exception) {
+            Log.e("Wx3D", "gagal simpan scene", e)
+            Toast.makeText(this, "Gagal menyimpan scene", Toast.LENGTH_LONG).show()
+        }
         super.onPause()
     }
 }

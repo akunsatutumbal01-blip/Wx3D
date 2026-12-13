@@ -4,8 +4,10 @@ import android.content.Context
 import android.opengl.GLES20 as G
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import android.util.Log
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -17,6 +19,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import wx3d.core.Mesh
+import wx3d.io.Project
 
 private const val VS = """
 uniform mat4 uMvp;
@@ -61,8 +64,8 @@ internal class Obj private constructor(
     val idx: ShortBuffer,
     val xf: FloatArray,
 ) {
-    constructor(mesh: Mesh, x: Float) :
-        this(mesh, fb(mesh.pos), fb(mesh.nrm), sb(mesh.idx), floatArrayOf(x, 0f, 0f, 0f, 0f, 1f))
+    constructor(mesh: Mesh, xf: FloatArray) :
+        this(mesh, fb(mesh.pos), fb(mesh.nrm), sb(mesh.idx), xf)
 
     fun dup() = Obj(mesh, pos, nrm, idx, xf.copyOf())
 }
@@ -291,6 +294,13 @@ internal class Gl : GLSurfaceView.Renderer {
             3 -> o.xf[5] = (o.xf[5] * (1f - dy * 0.005f)).coerceIn(0.05f, 50f)
         }
     }
+
+    fun delete() {
+        if (sel !in objects.indices) return
+        snap()
+        objects.removeAt(sel)
+        sel = -1
+    }
 }
 
 /** Orbit/pan/zoom/tap-select/edit objek. 1 jari: orbit (mode Orbit) atau edit objek terpilih; 2 jari: pan + pinch. */
@@ -314,7 +324,7 @@ class Viewport(context: Context) : GLSurfaceView(context) {
     fun add(mesh: Mesh) {
         queueEvent {
             gl.snap()
-            gl.objects.add(Obj(mesh, gl.objects.size * 3f))
+            gl.objects.add(Obj(mesh, floatArrayOf(gl.objects.size * 3f, 0f, 0f, 0f, 0f, 1f)))
             gl.sel = gl.objects.lastIndex
         }
         requestRender()
@@ -331,6 +341,27 @@ class Viewport(context: Context) : GLSurfaceView(context) {
 
     fun redo() {
         queueEvent { gl.redo() }
+        requestRender()
+    }
+
+    fun delete() {
+        queueEvent { gl.delete() }
+        requestRender()
+    }
+
+    /** Panggil setelah onPause(): thread GL sudah berhenti, jadi aman membaca objek dari thread UI. */
+    fun save(file: File) = Project.write(file, gl.objects.map { it.mesh to it.xf })
+
+    fun load(file: File) {
+        if (!file.exists()) return
+        val items = try {
+            Project.read(file)
+        } catch (e: Exception) {
+            Log.e("Wx3D", "scene rusak, disimpan sebagai .bak", e)
+            file.renameTo(File(file.path + ".bak"))
+            return
+        }
+        queueEvent { gl.objects.addAll(items.map { Obj(it.first, it.second) }) }
         requestRender()
     }
 
