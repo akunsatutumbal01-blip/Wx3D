@@ -3,8 +3,12 @@ package wx3d.core
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
-class Mesh(val pos: FloatArray, val nrm: FloatArray, val idx: ShortArray)
+class Mesh(val pos: FloatArray, val nrm: FloatArray, val idx: ShortArray) {
+    /** Radius bola pembatas (mesh berpusat di origin), dipakai picking. */
+    val radius = (pos.indices step 3).maxOf { sqrt(pos[it] * pos[it] + pos[it + 1] * pos[it + 1] + pos[it + 2] * pos[it + 2]) }
+}
 
 private class Builder {
     val p = ArrayList<Float>()
