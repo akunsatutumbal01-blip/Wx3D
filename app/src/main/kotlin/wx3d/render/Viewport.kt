@@ -93,6 +93,23 @@ internal class Gl : GLSurfaceView.Renderer {
     private var aPos = 0
     private var aNrm = 0
 
+    // Vertex 0-1 = sumbu X, 2-3 = sumbu Z, 4-83 = garis grid. y sedikit di bawah 0 supaya plane di y=0 menutupinya tanpa z-fighting.
+    private val grid = fb(
+        FloatArray(84 * 3).also { a ->
+            var n = 0
+            fun v(x: Float, z: Float) {
+                a[n++] = x
+                a[n++] = -0.002f
+                a[n++] = z
+            }
+            v(-10f, 0f); v(10f, 0f); v(0f, -10f); v(0f, 10f)
+            for (i in -10..10) if (i != 0) {
+                v(-10f, i.toFloat()); v(10f, i.toFloat())
+                v(i.toFloat(), -10f); v(i.toFloat(), 10f)
+            }
+        },
+    )
+
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
         val prog = G.glCreateProgram()
         G.glAttachShader(prog, shader(G.GL_VERTEX_SHADER, VS))
@@ -130,6 +147,7 @@ internal class Gl : GLSurfaceView.Renderer {
             0f, 1f, 0f,
         )
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
+        drawGrid()
         objects.forEachIndexed { i, o ->
             Matrix.setIdentityM(rot, 0)
             Matrix.rotateM(rot, 0, o.xf[4], 0f, 1f, 0f)
@@ -146,6 +164,23 @@ internal class Gl : GLSurfaceView.Renderer {
             G.glVertexAttribPointer(aNrm, 3, G.GL_FLOAT, false, 0, o.nrm)
             G.glDrawElements(G.GL_TRIANGLES, o.mesh.idx.size, G.GL_UNSIGNED_SHORT, o.idx)
         }
+    }
+
+    private fun drawGrid() {
+        Matrix.setIdentityM(rot, 0)
+        G.glUniformMatrix4fv(uMvp, 1, false, vp, 0)
+        G.glUniformMatrix4fv(uRot, 1, false, rot, 0)
+        // Normal konstan searah cahaya di FS -> kecerahan penuh (tanpa shading); array normal harus mati agar tidak membaca buffer objek.
+        G.glDisableVertexAttribArray(aNrm)
+        G.glVertexAttrib3f(aNrm, 0.4f, 0.8f, 0.5f)
+        G.glVertexAttribPointer(aPos, 3, G.GL_FLOAT, false, 0, grid)
+        G.glUniform3f(uColor, 0.32f, 0.32f, 0.36f)
+        G.glDrawArrays(G.GL_LINES, 4, 80)
+        G.glUniform3f(uColor, 0.8f, 0.2f, 0.2f)
+        G.glDrawArrays(G.GL_LINES, 0, 2)
+        G.glUniform3f(uColor, 0.25f, 0.45f, 0.9f)
+        G.glDrawArrays(G.GL_LINES, 2, 2)
+        G.glEnableVertexAttribArray(aNrm)
     }
 
     // --- kamera ---
