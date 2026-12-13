@@ -1,0 +1,72 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      # Kunci disimpan di cache Actions supaya build berikutnya bisa update tanpa uninstall.
+      - name: Restore signing key
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: app/wx3d-release.jks
+          key: signing-key-v1
+
+      - name: Create signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/wx3d-release.jks
+          else
+            keytool -genkeypair -keystore app/wx3d-release.jks -alias wx3d -keyalg RSA -keysize 2048 -validity 10000 -storepass wx3d123 -keypass wx3d123 -dname "CN=wx3d"
+          fi
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --console=plain
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/wx3d.apk
+
+      - name: Upload APK (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: wx3d-APK
+          path: dist/wx3d.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Wx3D build ${{ github.run_number }}
+          body: "APK Wx3D otomatis dari GitHub Actions."
+          files: dist/wx3d.apk
